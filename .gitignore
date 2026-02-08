@@ -1,0 +1,42 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.npm/
+
+# Build and test outputs
+dist/
+coverage/
+.vitest/
+*.tsbuildinfo
+.cache/
+tmp/
+temp/
+
+# Environment and local overrides
+.env
+.env.local
+.env.*
+!.env.example
+!.env.*.example
+!.env.sample
+!.env.*.sample
+.envrc
+.direnv/
+
+# Local CLI config (machine/environment specific)
+config/revenuecat-cli.json
+config/*.local.json
+config/*.private.json
+
+# Logs and package artifacts
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+*.tgz
+
+# Editor / OS noise
+.DS_Store
+.vscode/
+.idea/
+*.swp
