@@ -66,12 +66,7 @@ jobs:
       - name: Build
         run: pnpm --filter @izantech/revenuecat-cli build
 
-      - name: Skip publish for historical v0.1.0 release
-        if: github.event_name == 'release' && github.event.release.tag_name == 'v0.1.0'
-        run: echo "Skipping npm publish for historical v0.1.0 release."
-
       - name: Publish to npm
-        if: github.event_name != 'release' || github.event.release.tag_name != 'v0.1.0'
         run: |
           ACCESS="public"
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
