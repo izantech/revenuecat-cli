@@ -410,7 +410,9 @@ export class RevenueCatClient {
     if (/^https?:\/\//i.test(pathOrUrl)) {
       url = new URL(pathOrUrl);
     } else if (pathOrUrl.startsWith("/")) {
-      url = new URL(pathOrUrl, this.origin);
+      // Generated OpenAPI paths are absolute ("/projects/..."), but the API is rooted at /v2.
+      // Strip the leading slash so resolution stays under baseUrl (https://api.revenuecat.com/v2).
+      url = new URL(pathOrUrl.replace(/^\/+/, ""), `${this.baseUrl}/`);
     } else {
       url = new URL(`${this.baseUrl}/${pathOrUrl.replace(/^\/+/, "")}`);
     }

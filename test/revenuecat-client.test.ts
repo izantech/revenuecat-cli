@@ -138,4 +138,28 @@ describe("RevenueCatClient", () => {
     expect(result.status).toBe(302);
     expect(result.location).toBe("https://billing.example.com/invoice/inv_123");
   });
+
+  it("resolves leading-slash paths under /v2 base URL", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ object: "list", items: [], next_page: null, url: "/v2/projects/proj_1/apps" }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json"
+        }
+      })
+    );
+
+    vi.stubGlobal("fetch", fetchMock);
+
+    const client = new RevenueCatClient({
+      apiKey: "sk_test",
+      projectId: "proj_1"
+    });
+
+    await client.request("GET", "/projects/proj_1/apps");
+
+    const firstCall = fetchMock.mock.calls[0]?.[0];
+    const url = firstCall instanceof URL ? firstCall.toString() : String(firstCall);
+    expect(url).toContain("/v2/projects/proj_1/apps");
+  });
 });
