@@ -145,3 +145,13 @@ npx revcat --format json subscriptions search --query customer_id=user_123
 - Usage guide: [`docs/usage.md`](./docs/usage.md)
 - Command reference: [`docs/command-reference.md`](./docs/command-reference.md)
 - Scope matrix: [`docs/scope-matrix.md`](./docs/scope-matrix.md)
+
+## Release
+
+Automated npm publish is configured in GitHub Actions:
+
+- Workflow: `.github/workflows/publish.yml`
+- Release trigger: publish a GitHub release tagged as `v<package-version>`
+- Manual trigger: run the workflow from Actions (`workflow_dispatch`)
+- Auth model: npm Trusted Publishing (GitHub OIDC), no `NPM_TOKEN` secret required
+- npm setup: add trusted publisher for `izantech/revenuecat-cli` and workflow `publish.yml`

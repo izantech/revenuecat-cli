@@ -1,0 +1,77 @@
+name: Publish to npm
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      access:
+        description: npm access level
+        required: true
+        type: choice
+        default: public
+        options:
+          - public
+          - restricted
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: npm-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+          cache: pnpm
+
+      - name: Validate release tag matches package version
+        if: github.event_name == 'release'
+        run: |
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          TAG_NAME="${{ github.event.release.tag_name }}"
+          if [ "${TAG_NAME}" != "v${PKG_VERSION}" ]; then
+            echo "Release tag ${TAG_NAME} does not match package version v${PKG_VERSION}"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: pnpm install
+
+      - name: Validate generated artifacts
+        run: pnpm --filter @izantech/revenuecat-cli generate:check
+
+      - name: Typecheck
+        run: pnpm --filter @izantech/revenuecat-cli typecheck
+
+      - name: Test
+        run: pnpm --filter @izantech/revenuecat-cli test
+
+      - name: Build
+        run: pnpm --filter @izantech/revenuecat-cli build
+
+      - name: Publish to npm
+        run: |
+          ACCESS="public"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            ACCESS="${{ github.event.inputs.access }}"
+          fi
+
+          npm publish --access "${ACCESS}"

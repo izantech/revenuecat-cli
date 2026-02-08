@@ -58,4 +58,10 @@ If command behavior changes, update:
 
 ## Releases
 
-This repo uses Changesets for publish flow. Add/update changesets at workspace root for publish-impacting changes.
+This repo publishes to npm via GitHub Actions.
+
+1. In npm package settings, configure a Trusted Publisher:
+   GitHub owner `izantech`, repository `revenuecat-cli`, workflow file `publish.yml`.
+2. Bump `version` in `package.json`.
+3. Create a GitHub release tag `v<version>` and publish the release.
+4. Workflow `.github/workflows/publish.yml` runs checks and publishes to npm via OIDC.
