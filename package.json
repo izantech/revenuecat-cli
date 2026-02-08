@@ -4,6 +4,14 @@
   "private": false,
   "description": "Unofficial RevenueCat API v2 command line interface (not affiliated with RevenueCat)",
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/izantech/revenuecat-cli"
+  },
+  "homepage": "https://github.com/izantech/revenuecat-cli",
+  "bugs": {
+    "url": "https://github.com/izantech/revenuecat-cli/issues"
+  },
   "keywords": [
     "revenuecat",
     "cli",
