@@ -15,16 +15,34 @@ export REVENUECAT_PROJECT_ID=proj_...
 
 ## 2. Optional: install bundled agentic skill
 
-Install to `$CODEX_HOME/skills` (or `~/.codex/skills` by default):
+Install for Codex globally (`$CODEX_HOME/skills` or `~/.codex/skills`):
 
 ```bash
-npx revcat install-skill
+npx revcat install-skill codex --global
+```
+
+Install for Codex in the current project (`.codex/skills`):
+
+```bash
+npx revcat install-skill codex --local
+```
+
+Install for Claude Code globally (`~/.claude/skills`):
+
+```bash
+npx revcat install-skill claude --global
+```
+
+Install for Claude Code in the current project (`.claude/skills`):
+
+```bash
+npx revcat install-skill claude --local
 ```
 
 Overwrite existing installation:
 
 ```bash
-npx revcat install-skill --force
+npx revcat install-skill codex --global --force
 ```
 
 ## 3. Verify setup

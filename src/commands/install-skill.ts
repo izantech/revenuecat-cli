@@ -3,15 +3,19 @@ import { access, constants, cp, mkdir, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { Command } from "commander";
+import { Argument, Command } from "commander";
 
 import { CliError } from "../errors";
 import { emitResult, type OutputFormat } from "../output";
 
 export const AGENTIC_SKILL_NAME = "agentic-revcat";
+const INSTALL_SKILL_TOOLS = ["codex", "claude"] as const;
+export type InstallSkillTool = (typeof INSTALL_SKILL_TOOLS)[number];
+export type InstallScope = "global" | "local";
 
 type InstallSkillOptions = {
-  targetDir?: string;
+  global?: boolean;
+  local?: boolean;
   force?: boolean;
 };
 
@@ -29,13 +33,17 @@ type InstallSkillResult = {
 export function registerInstallSkillCommand(program: Command): void {
   program
     .command("install-skill")
-    .description("Install bundled agentic skill into Codex skills directory")
-    .option("--target-dir <path>", "Override destination directory (defaults to CODEX_HOME/skills)")
+    .description("Install bundled agentic skill for Codex or Claude Code")
+    .addArgument(new Argument("<tool>", "Target tool").choices([...INSTALL_SKILL_TOOLS]))
+    .option("--global", "Install to the global skills directory (default)")
+    .option("--local", "Install to project-local skills directory")
     .option("--force", "Overwrite existing installed skill")
-    .action(async function installSkillAction(options: InstallSkillOptions) {
+    .action(async function installSkillAction(toolArg: string, options: InstallSkillOptions) {
       const format = resolveOutputFormat(this);
+      const tool = parseInstallTool(toolArg);
+      const scope = resolveInstallScope(options);
       const sourceDir = findBundledSkillDir();
-      const targetRootDir = path.resolve(options.targetDir ?? resolveDefaultCodexSkillsDir());
+      const targetRootDir = resolveSkillTargetRootDir(tool, scope);
       const { destinationDir, overwritten } = await installSkillFiles({
         sourceDir,
         targetRootDir,
@@ -48,16 +56,20 @@ export function registerInstallSkillCommand(program: Command): void {
           ok: true,
           command: "install-skill",
           data: {
+            tool,
+            scope,
             skill: AGENTIC_SKILL_NAME,
             source: sourceDir,
             destination: destinationDir,
             overwritten,
-            usage: "Use $agentic-revcat in your prompt."
+            usage: resolveUsageHint(tool)
           }
         },
         {
           summaryRows: [
             {
+              tool,
+              scope,
               skill: AGENTIC_SKILL_NAME,
               status: overwritten ? "updated" : "installed",
               destination: destinationDir
@@ -75,6 +87,42 @@ export function resolveDefaultCodexSkillsDir(
   const codexHome = env.CODEX_HOME?.trim();
   const baseDir = codexHome && codexHome.length > 0 ? codexHome : path.join(homeDir, ".codex");
   return path.join(baseDir, "skills");
+}
+
+export function resolveDefaultClaudeSkillsDir(homeDir: string = os.homedir()): string {
+  return path.join(homeDir, ".claude", "skills");
+}
+
+export function resolveLocalCodexSkillsDir(cwd: string = process.cwd()): string {
+  return path.join(cwd, ".codex", "skills");
+}
+
+export function resolveLocalClaudeSkillsDir(cwd: string = process.cwd()): string {
+  return path.join(cwd, ".claude", "skills");
+}
+
+export function resolveInstallScope(input: InstallSkillOptions): InstallScope {
+  if (input.global && input.local) {
+    throw new CliError("Choose only one scope: --global or --local.", {
+      code: "invalid_install_scope"
+    });
+  }
+
+  return input.local ? "local" : "global";
+}
+
+export function resolveSkillTargetRootDir(
+  tool: InstallSkillTool,
+  scope: InstallScope,
+  env: NodeJS.ProcessEnv = process.env,
+  homeDir: string = os.homedir(),
+  cwd: string = process.cwd()
+): string {
+  if (tool === "codex") {
+    return scope === "local" ? resolveLocalCodexSkillsDir(cwd) : resolveDefaultCodexSkillsDir(env, homeDir);
+  }
+
+  return scope === "local" ? resolveLocalClaudeSkillsDir(cwd) : resolveDefaultClaudeSkillsDir(homeDir);
 }
 
 export function findBundledSkillDir(startDirs: string[] = defaultStartDirs()): string {
@@ -167,4 +215,20 @@ function resolveOutputFormat(command: Command): OutputFormat {
       ? commandWithGlobals.optsWithGlobals()
       : command.opts();
   return values.format === "json" ? "json" : "table";
+}
+
+function parseInstallTool(rawTool: string): InstallSkillTool {
+  if (rawTool === "codex" || rawTool === "claude") {
+    return rawTool;
+  }
+
+  throw new CliError(`Unsupported tool: ${rawTool}. Use one of: codex, claude.`, {
+    code: "invalid_install_tool"
+  });
+}
+
+function resolveUsageHint(tool: InstallSkillTool): string {
+  return tool === "codex"
+    ? "Use $agentic-revcat in your prompt."
+    : "Invoke /agentic-revcat in Claude Code.";
 }

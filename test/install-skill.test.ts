@@ -9,7 +9,12 @@ import {
   AGENTIC_SKILL_NAME,
   findBundledSkillDir,
   installSkillFiles,
-  resolveDefaultCodexSkillsDir
+  resolveDefaultClaudeSkillsDir,
+  resolveDefaultCodexSkillsDir,
+  resolveInstallScope,
+  resolveLocalClaudeSkillsDir,
+  resolveLocalCodexSkillsDir,
+  resolveSkillTargetRootDir
 } from "../src/commands/install-skill";
 
 const tempDirs: string[] = [];
@@ -20,14 +25,15 @@ afterEach(async () => {
 });
 
 describe("install skill helpers", () => {
-  it("registers install-skill command", () => {
+  it("registers install-skill command with required tool argument", () => {
     const program = buildProgram();
     const command = program.commands.find((item) => item.name() === "install-skill");
 
     expect(command).toBeDefined();
+    expect(command?.registeredArguments[0]?.required).toBe(true);
   });
 
-  it("resolves default skills path using CODEX_HOME when provided", () => {
+  it("resolves codex global skills path using CODEX_HOME when provided", () => {
     const resolved = resolveDefaultCodexSkillsDir(
       {
         CODEX_HOME: "/tmp/my-codex-home"
@@ -38,9 +44,53 @@ describe("install skill helpers", () => {
     expect(resolved).toBe(path.join("/tmp/my-codex-home", "skills"));
   });
 
-  it("resolves default skills path under home when CODEX_HOME is missing", () => {
+  it("resolves codex global skills path under home when CODEX_HOME is missing", () => {
     const resolved = resolveDefaultCodexSkillsDir({} as NodeJS.ProcessEnv, "/Users/example");
     expect(resolved).toBe(path.join("/Users/example", ".codex", "skills"));
+  });
+
+  it("resolves claude global skills path under home", () => {
+    expect(resolveDefaultClaudeSkillsDir("/Users/example")).toBe(path.join("/Users/example", ".claude", "skills"));
+  });
+
+  it("resolves codex and claude local skills paths under cwd", () => {
+    expect(resolveLocalCodexSkillsDir("/repo")).toBe(path.join("/repo", ".codex", "skills"));
+    expect(resolveLocalClaudeSkillsDir("/repo")).toBe(path.join("/repo", ".claude", "skills"));
+  });
+
+  it("defaults to global scope when neither --global nor --local is set", () => {
+    expect(resolveInstallScope({})).toBe("global");
+  });
+
+  it("returns local scope when --local is set", () => {
+    expect(resolveInstallScope({ local: true })).toBe("local");
+  });
+
+  it("throws invalid_install_scope when both --global and --local are set", () => {
+    expect(() => resolveInstallScope({ global: true, local: true })).toThrow(CliError);
+    try {
+      resolveInstallScope({ global: true, local: true });
+    } catch (error) {
+      expect((error as CliError).code).toBe("invalid_install_scope");
+    }
+  });
+
+  it("resolves target roots by tool and scope", () => {
+    expect(
+      resolveSkillTargetRootDir("codex", "global", { CODEX_HOME: "/tmp/codex-home" } as NodeJS.ProcessEnv, "/Users/me")
+    ).toBe(path.join("/tmp/codex-home", "skills"));
+
+    expect(resolveSkillTargetRootDir("codex", "local", {} as NodeJS.ProcessEnv, "/Users/me", "/repo")).toBe(
+      path.join("/repo", ".codex", "skills")
+    );
+
+    expect(resolveSkillTargetRootDir("claude", "global", {} as NodeJS.ProcessEnv, "/Users/me")).toBe(
+      path.join("/Users/me", ".claude", "skills")
+    );
+
+    expect(resolveSkillTargetRootDir("claude", "local", {} as NodeJS.ProcessEnv, "/Users/me", "/repo")).toBe(
+      path.join("/repo", ".claude", "skills")
+    );
   });
 
   it("finds bundled skill by walking up from a nested directory", async () => {

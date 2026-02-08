@@ -17,10 +17,10 @@ Run directly with:
 npx revcat --help
 ```
 
-Install the bundled Codex skill (optional):
+Install the bundled agentic skill (optional):
 
 ```bash
-npx revcat install-skill
+npx revcat install-skill codex --global
 ```
 
 ## Authentication
@@ -112,22 +112,34 @@ export REV_CAT_PROFILE=staging
 
 ## Agentic Skill Install
 
-Install to the default Codex skills directory (`$CODEX_HOME/skills` or `~/.codex/skills`):
+Install for Codex globally (`$CODEX_HOME/skills` or `~/.codex/skills`):
 
 ```bash
-npx revcat install-skill
+npx revcat install-skill codex --global
+```
+
+Install for Codex in the current project (`.codex/skills`):
+
+```bash
+npx revcat install-skill codex --local
+```
+
+Install for Claude Code globally (`~/.claude/skills`):
+
+```bash
+npx revcat install-skill claude --global
+```
+
+Install for Claude Code in the current project (`.claude/skills`):
+
+```bash
+npx revcat install-skill claude --local
 ```
 
 Overwrite existing installation:
 
 ```bash
-npx revcat install-skill --force
-```
-
-Install to a custom location:
-
-```bash
-npx revcat install-skill --target-dir /path/to/skills
+npx revcat install-skill codex --global --force
 ```
 
 ## Docs
