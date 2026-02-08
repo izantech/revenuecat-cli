@@ -17,6 +17,12 @@ Run directly with:
 npx revcat --help
 ```
 
+Install the bundled Codex skill (optional):
+
+```bash
+npx revcat install-skill
+```
+
 ## Authentication
 
 Set a v2 secret API key and project id:
@@ -102,6 +108,26 @@ Or environment variable:
 
 ```bash
 export REV_CAT_PROFILE=staging
+```
+
+## Agentic Skill Install
+
+Install to the default Codex skills directory (`$CODEX_HOME/skills` or `~/.codex/skills`):
+
+```bash
+npx revcat install-skill
+```
+
+Overwrite existing installation:
+
+```bash
+npx revcat install-skill --force
+```
+
+Install to a custom location:
+
+```bash
+npx revcat install-skill --target-dir /path/to/skills
 ```
 
 ## Docs

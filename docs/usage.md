@@ -13,7 +13,21 @@ export REVENUECAT_SECRET_API_KEY=sk_...
 export REVENUECAT_PROJECT_ID=proj_...
 ```
 
-## 2. Verify setup
+## 2. Optional: install bundled agentic skill
+
+Install to `$CODEX_HOME/skills` (or `~/.codex/skills` by default):
+
+```bash
+npx revcat install-skill
+```
+
+Overwrite existing installation:
+
+```bash
+npx revcat install-skill --force
+```
+
+## 3. Verify setup
 
 ```bash
 npx revcat doctor
@@ -25,7 +39,7 @@ Use JSON output for scripts:
 npx revcat --format json doctor
 ```
 
-## 3. Discover available operations
+## 4. Discover available operations
 
 List all operations:
 
@@ -45,7 +59,7 @@ Inspect one operation:
 npx revcat api show create-product
 ```
 
-## 4. Execute operations
+## 5. Execute operations
 
 ### A. Run by operation id
 
@@ -95,7 +109,7 @@ npx revcat products create \
   --apply --yes
 ```
 
-## 5. Mutation safety
+## 6. Mutation safety
 
 All `POST` and `DELETE` commands are blocked unless both flags are present:
 
@@ -114,7 +128,7 @@ Allowed:
 npx revcat products delete --path product_id=prod_123 --apply --yes
 ```
 
-## 6. Pagination
+## 7. Pagination
 
 Single page (default):
 
@@ -134,7 +148,7 @@ Cursor paging:
 npx revcat products list --query app_id=app_123 --starting-after prod_abc
 ```
 
-## 7. Profiles and config
+## 8. Profiles and config
 
 Default config path:
 
@@ -168,7 +182,7 @@ or:
 export REV_CAT_PROFILE=staging
 ```
 
-## 8. Automation-friendly mode
+## 9. Automation-friendly mode
 
 Use JSON output and check exit codes:
 

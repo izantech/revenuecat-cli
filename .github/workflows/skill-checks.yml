@@ -1,0 +1,41 @@
+name: Skill checks
+
+on:
+  pull_request:
+    paths:
+      - "skills/agentic-revcat/**"
+      - "scripts/quick_validate.py"
+      - "scripts/check_skill_safety.py"
+      - ".github/workflows/skill-checks.yml"
+  push:
+    branches:
+      - main
+      - feature/**
+      - codex/**
+    paths:
+      - "skills/agentic-revcat/**"
+      - "scripts/quick_validate.py"
+      - "scripts/check_skill_safety.py"
+      - ".github/workflows/skill-checks.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate-agentic-revcat-skill:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Quick validate skill structure
+        run: python3 scripts/quick_validate.py skills/agentic-revcat
+
+      - name: Verify mutation safety lines
+        run: python3 scripts/check_skill_safety.py skills/agentic-revcat/references/tool-adapters.md
