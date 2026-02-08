@@ -8,6 +8,7 @@ import { emitResult } from "./output";
 import { registerApiCommand } from "./commands/api";
 import { registerDoctorCommand } from "./commands/doctor";
 import { registerGeneratedCommands } from "./commands/generated";
+import { registerInstallSkillCommand } from "./commands/install-skill";
 
 export function buildProgram(): Command {
   const program = new Command();
@@ -27,6 +28,7 @@ export function buildProgram(): Command {
 
   registerDoctorCommand(program);
   registerApiCommand(program);
+  registerInstallSkillCommand(program);
   registerGeneratedCommands(program);
 
   return program;

@@ -1,0 +1,15 @@
+---
+description: "Safe revcat usage for RevenueCat API tasks"
+globs:
+alwaysApply: true
+---
+
+Use revcat with a safety-first flow:
+
+1. Discover operation IDs with `npx revcat api operations`.
+2. Inspect operation requirements with `npx revcat api show <operation-id>`.
+3. Prefer read-only execution before mutating commands.
+4. All mutating operations (`POST` and `DELETE`) must include `--apply --yes`.
+5. Use `--format json` for script-safe output.
+
+Never run mutating revcat operations without `--apply --yes`.

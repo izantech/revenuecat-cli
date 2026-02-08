@@ -32,6 +32,7 @@
   "files": [
     "dist",
     "bin",
+    "skills",
     "README.md"
   ],
   "scripts": {
@@ -39,6 +40,9 @@
     "build": "tsup src/cli.ts src/index.ts --format esm --target node22 --out-dir dist --clean --dts",
     "generate": "tsx scripts/generate-openapi.ts",
     "generate:check": "pnpm run generate && git diff --exit-code -- src/generated docs",
+    "skill:validate": "python3 scripts/quick_validate.py skills/agentic-revcat",
+    "skill:check-safety-line": "python3 scripts/check_skill_safety.py skills/agentic-revcat/references/tool-adapters.md",
+    "skill:check": "pnpm run skill:validate && pnpm run skill:check-safety-line",
     "typecheck": "tsc --noEmit",
     "lint": "tsc --noEmit",
     "test": "vitest run"

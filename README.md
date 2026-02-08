@@ -17,6 +17,12 @@ Run directly with:
 npx revcat --help
 ```
 
+Install the bundled agentic skill (optional):
+
+```bash
+npx revcat install-skill codex --global
+```
+
 ## Authentication
 
 Set a v2 secret API key and project id:
@@ -102,6 +108,68 @@ Or environment variable:
 
 ```bash
 export REV_CAT_PROFILE=staging
+```
+
+## Agentic Skill Install
+
+Install for Codex globally (`~/.agents/skills`):
+
+```bash
+npx revcat install-skill codex --global
+```
+
+Install for Codex in the current project (`.agents/skills`):
+
+```bash
+npx revcat install-skill codex --local
+```
+
+Install for Claude Code globally (`~/.claude/commands`):
+
+```bash
+npx revcat install-skill claude --global
+```
+
+Install for Claude Code in the current project (`.claude/commands`):
+
+```bash
+npx revcat install-skill claude --local
+```
+
+Install for Gemini CLI globally (`~/.gemini/commands`):
+
+```bash
+npx revcat install-skill gemini --global
+```
+
+Install for Gemini CLI in the current project (`.gemini/commands`):
+
+```bash
+npx revcat install-skill gemini --local
+```
+
+Install for Cursor in the current project (`.cursor/rules`, local-only):
+
+```bash
+npx revcat install-skill cursor --local
+```
+
+Install for Aider globally (`~/.aider.conf.yml` + `~/.aider/agentic-revcat.md`):
+
+```bash
+npx revcat install-skill aider --global
+```
+
+Install for Aider in the current project (`.aider.conf.yml` + `.aider/agentic-revcat.md`):
+
+```bash
+npx revcat install-skill aider --local
+```
+
+Overwrite existing installation:
+
+```bash
+npx revcat install-skill claude --global --force
 ```
 
 ## Docs
