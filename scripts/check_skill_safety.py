@@ -36,7 +36,7 @@ def main() -> None:
 
     for section in REQUIRED_TOOL_SECTIONS:
         pattern = re.compile(
-            rf"## {re.escape(section)}\n(.*?)(?=\n## |\Z)", flags=re.DOTALL
+            rf"## {re.escape(section)}\r?\n(.*?)(?=\r?\n## |\Z)", flags=re.DOTALL
         )
         match = pattern.search(content)
         if not match:
