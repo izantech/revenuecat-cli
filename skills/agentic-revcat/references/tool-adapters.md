@@ -33,6 +33,18 @@ then run the safest command path.
 Never run mutating revcat operations without --apply --yes.
 ```
 
+## Cursor
+
+Use when you want project rules in `.cursor/rules` to guide work automatically.
+
+Template:
+
+```text
+Use the agentic-revcat Cursor rule for revcat command workflows.
+Keep command runs explicit, deterministic, and script-safe.
+Never run mutating revcat operations without --apply --yes.
+```
+
 ## Aider
 
 Use when command flow is known and you want fast edit loops.

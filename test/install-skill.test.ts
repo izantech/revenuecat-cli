@@ -169,6 +169,65 @@ describe("install integration behavior", () => {
     expect(await readFile(path.join(targetRoot, AGENTIC_SKILL_NAME, "SKILL.md"), "utf8")).toBe("updated");
   });
 
+  it("keeps existing destination when staging copy fails", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-codex-staging-fail-"));
+    tempDirs.push(rootDir);
+
+    const sourceDir = await createSourceSkillTree(rootDir);
+    const targetRoot = path.join(rootDir, "target");
+    const first = await installSkillFiles({
+      sourceDir,
+      targetRootDir: targetRoot,
+      force: false
+    });
+    expect(first.overwritten).toBe(false);
+
+    const destination = path.join(targetRoot, AGENTIC_SKILL_NAME);
+    expect(await readFile(path.join(destination, "SKILL.md"), "utf8")).toContain("agentic-revcat");
+
+    // Remove source SKILL.md after initial install so next staging copy is invalid.
+    await rm(path.join(sourceDir, "SKILL.md"));
+
+    await expect(
+      installSkillFiles({
+        sourceDir,
+        targetRootDir: targetRoot,
+        force: true
+      })
+    ).rejects.toMatchObject({
+      code: "skill_source_not_found"
+    });
+
+    // Existing destination should remain untouched.
+    expect(await readFile(path.join(destination, "SKILL.md"), "utf8")).toContain("agentic-revcat");
+  });
+
+  it("cleans temporary staging directory on failure", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-codex-staging-cleanup-"));
+    tempDirs.push(rootDir);
+
+    const sourceDir = await createSourceSkillTree(rootDir);
+    const targetRoot = path.join(rootDir, "target");
+    await installSkillFiles({
+      sourceDir,
+      targetRootDir: targetRoot,
+      force: false
+    });
+
+    await rm(path.join(sourceDir, "SKILL.md"));
+
+    await expect(
+      installSkillFiles({
+        sourceDir,
+        targetRootDir: targetRoot,
+        force: true
+      })
+    ).rejects.toBeInstanceOf(CliError);
+
+    const entries = await readdirSafe(targetRoot);
+    expect(entries.some((name) => name.includes(".tmp-"))).toBe(false);
+  });
+
   it("installs per-tool adapter artifacts", async () => {
     const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-multi-install-"));
     tempDirs.push(rootDir);
@@ -215,6 +274,25 @@ describe("install integration behavior", () => {
     expect(configText).toContain("- ./docs/guide.md");
     expect((configText.match(/agentic-revcat\.md/g) ?? []).length).toBe(1);
   });
+
+  it("throws for non-object YAML and does not overwrite aider config", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-aider-invalid-config-"));
+    tempDirs.push(rootDir);
+
+    const configPath = path.join(rootDir, ".aider.conf.yml");
+    const original = "- item1\n- item2\n";
+    await writeFile(configPath, original, "utf8");
+
+    const conventionPath = path.join(rootDir, ".aider", "agentic-revcat.md");
+    await mkdir(path.dirname(conventionPath), { recursive: true });
+    await writeFile(conventionPath, "rule", "utf8");
+
+    await expect(upsertAiderReadConfig(configPath, conventionPath)).rejects.toMatchObject({
+      code: "invalid_aider_config"
+    });
+
+    expect(await readFile(configPath, "utf8")).toBe(original);
+  });
 });
 
 async function createSourceSkillTree(rootDir: string): Promise<string> {
@@ -240,5 +318,14 @@ async function fileExists(filePath: string): Promise<boolean> {
     return true;
   } catch {
     return false;
+  }
+}
+
+async function readdirSafe(dirPath: string): Promise<string[]> {
+  try {
+    const fs = await import("node:fs/promises");
+    return await fs.readdir(dirPath);
+  } catch {
+    return [];
   }
 }

@@ -83,6 +83,7 @@ Use this routing when deciding which agentic tool should drive the flow:
 
 - Codex CLI: best default for repo-aware edits, command execution, and deterministic validation.
 - Claude Code: strong for drafting plans/explanations before command execution.
+- Cursor: useful when working directly in Cursor projects that consume `.cursor/rules` guidance automatically.
 - Aider: useful for fast iterative code edits when command flow is already known.
 - Gemini CLI: useful for quick command brainstorming; validate final commands with `revcat` help and operation metadata.
 

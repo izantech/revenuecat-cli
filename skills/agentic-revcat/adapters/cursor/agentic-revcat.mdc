@@ -1,7 +1,7 @@
 ---
 description: "Safe revcat usage for RevenueCat API tasks"
 globs:
-alwaysApply: false
+alwaysApply: true
 ---
 
 Use revcat with a safety-first flow:

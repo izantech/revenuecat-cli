@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { access, constants, copyFile, cp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { access, constants, copyFile, cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -313,11 +313,31 @@ export async function installSkillFiles(input: InstallSkillInput): Promise<{ ove
   }
 
   await mkdir(input.targetRootDir, { recursive: true });
-  if (alreadyExists) {
-    await rm(destinationDir, { recursive: true, force: true });
+  const tempDir = `${destinationDir}.tmp-${Date.now()}-${Math.random().toString(16).slice(2, 10)}`;
+  let copied = false;
+  try {
+    await cp(input.sourceDir, tempDir, { recursive: true });
+    copied = true;
+
+    const stagedSkillFile = path.join(tempDir, "SKILL.md");
+    if (!(await exists(stagedSkillFile))) {
+      throw new CliError(`Staged skill copy missing ${stagedSkillFile}`, {
+        code: "skill_source_not_found"
+      });
+    }
+
+    if (alreadyExists) {
+      await rm(destinationDir, { recursive: true, force: true });
+    }
+
+    await rename(tempDir, destinationDir);
+  } catch (error) {
+    if (copied || (await exists(tempDir))) {
+      await rm(tempDir, { recursive: true, force: true });
+    }
+    throw error;
   }
 
-  await cp(input.sourceDir, destinationDir, { recursive: true });
   return { overwritten: alreadyExists };
 }
 
@@ -325,8 +345,29 @@ export async function upsertAiderReadConfig(configPath: string, conventionPath: 
   let config: Record<string, unknown> = {};
   if (await exists(configPath)) {
     const raw = await readFile(configPath, "utf8");
-    const parsed = YAML.parse(raw);
-    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+    const trimmed = raw.trim();
+    if (trimmed.length > 0) {
+      let parsed: unknown;
+      try {
+        parsed = YAML.parse(raw);
+      } catch (error) {
+        throw new CliError(
+          `Invalid YAML in Aider config at ${configPath}: ${error instanceof Error ? error.message : String(error)}`,
+          {
+            code: "invalid_aider_config"
+          }
+        );
+      }
+
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+        throw new CliError(
+          `Aider config at ${configPath} must be a YAML object map; found ${describeYamlType(parsed)}.`,
+          {
+            code: "invalid_aider_config"
+          }
+        );
+      }
+
       config = { ...(parsed as Record<string, unknown>) };
     }
   }
@@ -406,6 +447,16 @@ function normalizeReadEntries(value: unknown): string[] {
   }
 
   return [];
+}
+
+function describeYamlType(value: unknown): string {
+  if (Array.isArray(value)) {
+    return "array";
+  }
+  if (value === null) {
+    return "null";
+  }
+  return typeof value;
 }
 
 function resolveUsageHint(tool: InstallSkillTool): string {

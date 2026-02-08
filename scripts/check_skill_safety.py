@@ -9,6 +9,7 @@ from pathlib import Path
 REQUIRED_TOOL_SECTIONS = [
     "Codex CLI",
     "Claude Code",
+    "Cursor",
     "Aider",
     "Gemini CLI",
 ]
