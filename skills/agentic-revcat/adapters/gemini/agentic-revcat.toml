@@ -1,0 +1,13 @@
+description = "Safe Revcat workflows for RevenueCat operations"
+prompt = """
+Use revcat safely and efficiently.
+
+Execution order:
+1. Discover operations with `npx revcat api operations`.
+2. Inspect operation details with `npx revcat api show <operation-id>`.
+3. Execute a read-only path before mutating requests when possible.
+4. For POST/DELETE, require both `--apply --yes`.
+5. Use `--format json` for automation-oriented output.
+
+Never run mutating revcat operations without `--apply --yes`.
+"""

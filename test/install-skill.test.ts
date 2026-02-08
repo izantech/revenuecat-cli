@@ -1,6 +1,6 @@
 import os from "node:os";
 import path from "node:path";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, writeFile, access, constants } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vitest";
 
 import { CliError } from "../src/errors";
@@ -9,12 +9,16 @@ import {
   AGENTIC_SKILL_NAME,
   findBundledSkillDir,
   installSkillFiles,
-  resolveDefaultClaudeSkillsDir,
-  resolveDefaultCodexSkillsDir,
+  installSkillForTool,
+  resolveAiderPaths,
+  resolveClaudeCommandsRoot,
+  resolveCodexRoot,
+  resolveCursorRulesRoot,
+  resolveGeminiCommandsRoot,
   resolveInstallScope,
-  resolveLocalClaudeSkillsDir,
-  resolveLocalCodexSkillsDir,
-  resolveSkillTargetRootDir
+  resolveInstallTarget,
+  upsertAiderReadConfig,
+  type InstallSkillTool
 } from "../src/commands/install-skill";
 
 const tempDirs: string[] = [];
@@ -24,76 +28,94 @@ afterEach(async () => {
   tempDirs.length = 0;
 });
 
-describe("install skill helpers", () => {
-  it("registers install-skill command with required tool argument", () => {
+describe("install skill command and helpers", () => {
+  it("registers install-skill command with all tool choices", () => {
     const program = buildProgram();
     const command = program.commands.find((item) => item.name() === "install-skill");
 
     expect(command).toBeDefined();
     expect(command?.registeredArguments[0]?.required).toBe(true);
+    const choices = (command?.registeredArguments[0] as any)?.argChoices;
+    expect(choices).toEqual(["codex", "claude", "gemini", "cursor", "aider"]);
   });
 
-  it("resolves codex global skills path using CODEX_HOME when provided", () => {
-    const resolved = resolveDefaultCodexSkillsDir(
-      {
-        CODEX_HOME: "/tmp/my-codex-home"
-      } as NodeJS.ProcessEnv,
-      "/Users/example"
-    );
-
-    expect(resolved).toBe(path.join("/tmp/my-codex-home", "skills"));
-  });
-
-  it("resolves codex global skills path under home when CODEX_HOME is missing", () => {
-    const resolved = resolveDefaultCodexSkillsDir({} as NodeJS.ProcessEnv, "/Users/example");
-    expect(resolved).toBe(path.join("/Users/example", ".codex", "skills"));
-  });
-
-  it("resolves claude global skills path under home", () => {
-    expect(resolveDefaultClaudeSkillsDir("/Users/example")).toBe(path.join("/Users/example", ".claude", "skills"));
-  });
-
-  it("resolves codex and claude local skills paths under cwd", () => {
-    expect(resolveLocalCodexSkillsDir("/repo")).toBe(path.join("/repo", ".codex", "skills"));
-    expect(resolveLocalClaudeSkillsDir("/repo")).toBe(path.join("/repo", ".claude", "skills"));
-  });
-
-  it("defaults to global scope when neither --global nor --local is set", () => {
-    expect(resolveInstallScope({})).toBe("global");
-  });
-
-  it("returns local scope when --local is set", () => {
-    expect(resolveInstallScope({ local: true })).toBe("local");
+  it("defaults scope to global for codex/claude/gemini/aider and local for cursor", () => {
+    expect(resolveInstallScope("codex", {})).toBe("global");
+    expect(resolveInstallScope("claude", {})).toBe("global");
+    expect(resolveInstallScope("gemini", {})).toBe("global");
+    expect(resolveInstallScope("aider", {})).toBe("global");
+    expect(resolveInstallScope("cursor", {})).toBe("local");
   });
 
   it("throws invalid_install_scope when both --global and --local are set", () => {
-    expect(() => resolveInstallScope({ global: true, local: true })).toThrow(CliError);
+    expect(() => resolveInstallScope("codex", { global: true, local: true })).toThrow(CliError);
     try {
-      resolveInstallScope({ global: true, local: true });
+      resolveInstallScope("codex", { global: true, local: true });
     } catch (error) {
       expect((error as CliError).code).toBe("invalid_install_scope");
     }
   });
 
-  it("resolves target roots by tool and scope", () => {
-    expect(
-      resolveSkillTargetRootDir("codex", "global", { CODEX_HOME: "/tmp/codex-home" } as NodeJS.ProcessEnv, "/Users/me")
-    ).toBe(path.join("/tmp/codex-home", "skills"));
-
-    expect(resolveSkillTargetRootDir("codex", "local", {} as NodeJS.ProcessEnv, "/Users/me", "/repo")).toBe(
-      path.join("/repo", ".codex", "skills")
-    );
-
-    expect(resolveSkillTargetRootDir("claude", "global", {} as NodeJS.ProcessEnv, "/Users/me")).toBe(
-      path.join("/Users/me", ".claude", "skills")
-    );
-
-    expect(resolveSkillTargetRootDir("claude", "local", {} as NodeJS.ProcessEnv, "/Users/me", "/repo")).toBe(
-      path.join("/repo", ".claude", "skills")
-    );
+  it("throws unsupported_scope_for_tool for cursor --global", () => {
+    expect(() => resolveInstallScope("cursor", { global: true })).toThrow(CliError);
+    try {
+      resolveInstallScope("cursor", { global: true });
+    } catch (error) {
+      expect((error as CliError).code).toBe("unsupported_scope_for_tool");
+    }
   });
 
-  it("finds bundled skill by walking up from a nested directory", async () => {
+  it("resolves roots for codex/claude/gemini/cursor and aider paths", () => {
+    expect(resolveCodexRoot("global", "/Users/me", "/repo")).toBe(path.join("/Users/me", ".agents", "skills"));
+    expect(resolveCodexRoot("local", "/Users/me", "/repo")).toBe(path.join("/repo", ".agents", "skills"));
+
+    expect(resolveClaudeCommandsRoot("global", "/Users/me", "/repo")).toBe(path.join("/Users/me", ".claude", "commands"));
+    expect(resolveClaudeCommandsRoot("local", "/Users/me", "/repo")).toBe(path.join("/repo", ".claude", "commands"));
+
+    expect(resolveGeminiCommandsRoot("global", "/Users/me", "/repo")).toBe(path.join("/Users/me", ".gemini", "commands"));
+    expect(resolveGeminiCommandsRoot("local", "/Users/me", "/repo")).toBe(path.join("/repo", ".gemini", "commands"));
+
+    expect(resolveCursorRulesRoot("local", "/repo")).toBe(path.join("/repo", ".cursor", "rules"));
+
+    expect(resolveAiderPaths("global", "/Users/me", "/repo")).toEqual({
+      configPath: "/Users/me/.aider.conf.yml",
+      conventionsDir: "/Users/me/.aider",
+      conventionPath: "/Users/me/.aider/agentic-revcat.md"
+    });
+    expect(resolveAiderPaths("local", "/Users/me", "/repo")).toEqual({
+      configPath: "/repo/.aider.conf.yml",
+      conventionsDir: "/repo/.aider",
+      conventionPath: "/repo/.aider/agentic-revcat.md"
+    });
+  });
+
+  it("resolves install target metadata for each tool", () => {
+    const cwd = "/repo";
+    const home = "/Users/me";
+
+    const codexTarget = resolveInstallTarget("codex", "local", home, cwd);
+    expect(codexTarget.destination).toBe("/repo/.agents/skills/agentic-revcat");
+    expect(codexTarget.artifacts[0].type).toBe("skill_directory");
+
+    const claudeTarget = resolveInstallTarget("claude", "global", home, cwd);
+    expect(claudeTarget.destination).toBe("/Users/me/.claude/commands/agentic-revcat.md");
+
+    const geminiTarget = resolveInstallTarget("gemini", "local", home, cwd);
+    expect(geminiTarget.destination).toBe("/repo/.gemini/commands/agentic-revcat.toml");
+
+    const cursorTarget = resolveInstallTarget("cursor", "local", home, cwd);
+    expect(cursorTarget.destination).toBe("/repo/.cursor/rules/agentic-revcat.mdc");
+
+    const aiderTarget = resolveInstallTarget("aider", "global", home, cwd);
+    expect(aiderTarget.destinations).toEqual([
+      "/Users/me/.aider/agentic-revcat.md",
+      "/Users/me/.aider.conf.yml"
+    ]);
+  });
+});
+
+describe("install integration behavior", () => {
+  it("finds bundled skill by walking up from nested directory", async () => {
     const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-skill-root-"));
     tempDirs.push(rootDir);
 
@@ -104,34 +126,29 @@ describe("install skill helpers", () => {
     const nested = path.join(rootDir, "some", "deep", "folder");
     await mkdir(nested, { recursive: true });
 
-    const found = findBundledSkillDir([nested]);
-    expect(found).toBe(skillDir);
+    expect(findBundledSkillDir([nested])).toBe(skillDir);
   });
 
   it("throws when bundled skill cannot be located", () => {
     expect(() => findBundledSkillDir(["/definitely/not/here"])).toThrow(CliError);
   });
 
-  it("installs and overwrites skill files when forced", async () => {
-    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-skill-install-"));
+  it("installs and overwrites codex skill directory when forced", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-codex-install-"));
     tempDirs.push(rootDir);
 
-    const sourceDir = path.join(rootDir, "source", AGENTIC_SKILL_NAME);
-    await mkdir(path.join(sourceDir, "references"), { recursive: true });
-    await writeFile(path.join(sourceDir, "SKILL.md"), "v1", "utf8");
-    await writeFile(path.join(sourceDir, "references", "tool-adapters.md"), "safe line", "utf8");
-
+    const sourceDir = await createSourceSkillTree(rootDir);
     const targetRoot = path.join(rootDir, "target");
-    const firstInstall = await installSkillFiles({
+
+    const first = await installSkillFiles({
       sourceDir,
       targetRootDir: targetRoot,
       force: false
     });
+    expect(first.overwritten).toBe(false);
+    expect(await readFile(path.join(targetRoot, AGENTIC_SKILL_NAME, "SKILL.md"), "utf8")).toContain("agentic-revcat");
 
-    expect(firstInstall.overwritten).toBe(false);
-    expect(await readFile(path.join(firstInstall.destinationDir, "SKILL.md"), "utf8")).toBe("v1");
-
-    await writeFile(path.join(sourceDir, "SKILL.md"), "v2", "utf8");
+    await writeFile(path.join(sourceDir, "SKILL.md"), "updated", "utf8");
 
     await expect(
       installSkillFiles({
@@ -143,13 +160,85 @@ describe("install skill helpers", () => {
       code: "skill_already_installed"
     });
 
-    const secondInstall = await installSkillFiles({
+    const second = await installSkillFiles({
       sourceDir,
       targetRootDir: targetRoot,
       force: true
     });
+    expect(second.overwritten).toBe(true);
+    expect(await readFile(path.join(targetRoot, AGENTIC_SKILL_NAME, "SKILL.md"), "utf8")).toBe("updated");
+  });
 
-    expect(secondInstall.overwritten).toBe(true);
-    expect(await readFile(path.join(secondInstall.destinationDir, "SKILL.md"), "utf8")).toBe("v2");
+  it("installs per-tool adapter artifacts", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-multi-install-"));
+    tempDirs.push(rootDir);
+
+    const sourceDir = await createSourceSkillTree(rootDir);
+    const homeDir = path.join(rootDir, "home");
+    const cwd = path.join(rootDir, "project");
+    await mkdir(cwd, { recursive: true });
+
+    const tools: InstallSkillTool[] = ["codex", "claude", "gemini", "cursor", "aider"];
+    for (const tool of tools) {
+      const scope = tool === "cursor" ? "local" : "global";
+      const result = await installSkillForTool({
+        tool,
+        scope,
+        sourceDir,
+        force: false,
+        homeDir,
+        cwd
+      });
+
+      for (const destination of result.target.destinations) {
+        const exists = await fileExists(destination);
+        expect(exists, `expected destination to exist for ${tool}: ${destination}`).toBe(true);
+      }
+    }
+  });
+
+  it("upserts aider config read list idempotently and preserves other keys", async () => {
+    const rootDir = await mkdtemp(path.join(os.tmpdir(), "revcat-aider-config-"));
+    tempDirs.push(rootDir);
+
+    const configPath = path.join(rootDir, ".aider.conf.yml");
+    const conventionPath = path.join(rootDir, ".aider", "agentic-revcat.md");
+    await mkdir(path.dirname(conventionPath), { recursive: true });
+    await writeFile(conventionPath, "rule", "utf8");
+    await writeFile(configPath, "model: gpt-4.1\nread:\n  - ./docs/guide.md\n", "utf8");
+
+    await upsertAiderReadConfig(configPath, conventionPath);
+    await upsertAiderReadConfig(configPath, conventionPath);
+
+    const configText = await readFile(configPath, "utf8");
+    expect(configText).toContain("model: gpt-4.1");
+    expect(configText).toContain("- ./docs/guide.md");
+    expect((configText.match(/agentic-revcat\.md/g) ?? []).length).toBe(1);
   });
 });
+
+async function createSourceSkillTree(rootDir: string): Promise<string> {
+  const sourceDir = path.join(rootDir, "source", AGENTIC_SKILL_NAME);
+  await mkdir(path.join(sourceDir, "references"), { recursive: true });
+  await mkdir(path.join(sourceDir, "adapters", "claude"), { recursive: true });
+  await mkdir(path.join(sourceDir, "adapters", "gemini"), { recursive: true });
+  await mkdir(path.join(sourceDir, "adapters", "cursor"), { recursive: true });
+  await mkdir(path.join(sourceDir, "adapters", "aider"), { recursive: true });
+
+  await writeFile(path.join(sourceDir, "SKILL.md"), "---\nname: agentic-revcat\n---\n", "utf8");
+  await writeFile(path.join(sourceDir, "adapters", "claude", "agentic-revcat.md"), "claude command", "utf8");
+  await writeFile(path.join(sourceDir, "adapters", "gemini", "agentic-revcat.toml"), "prompt='gemini command'", "utf8");
+  await writeFile(path.join(sourceDir, "adapters", "cursor", "agentic-revcat.mdc"), "cursor rule", "utf8");
+  await writeFile(path.join(sourceDir, "adapters", "aider", "agentic-revcat.md"), "aider convention", "utf8");
+
+  return sourceDir;
+}
+
+async function fileExists(filePath: string): Promise<boolean> {
+  try {
+    await access(filePath, constants.F_OK);
+    return true;
+  } catch {
+    return false;
+  }
+}
