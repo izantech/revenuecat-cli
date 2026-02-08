@@ -1,0 +1,4 @@
+interface:
+  display_name: "Agentic Revcat"
+  short_description: "Safe Revcat workflows for agentic development"
+  default_prompt: "Use $agentic-revcat to run RevenueCat CLI operations safely and efficiently."
